@@ -15,7 +15,7 @@ import java.util.Optional;
 
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
 
-    Optional<Notification> findByIdAndUser_Email(Long id, String email);
+    Optional<Notification> findByIdAndUser_Id(Long id, Long userId);
 
     @Transactional
     @Lock(LockModeType.PESSIMISTIC_WRITE)

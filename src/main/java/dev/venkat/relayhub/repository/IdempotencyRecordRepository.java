@@ -1,7 +1,6 @@
 package dev.venkat.relayhub.repository;
 
 import dev.venkat.relayhub.entity.IdempotencyRecord;
-import dev.venkat.relayhub.entity.User;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -12,7 +11,7 @@ import java.util.Optional;
 
 public interface IdempotencyRecordRepository extends JpaRepository<IdempotencyRecord, Long> {
     @EntityGraph(attributePaths = "notification")
-    Optional<IdempotencyRecord> findByKeyNameAndUser(String keyName, User user);
+    Optional<IdempotencyRecord> findByKeyNameAndUser_Id(String keyName, Long userId);
 
     @Modifying
     @Transactional

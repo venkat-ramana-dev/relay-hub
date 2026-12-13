@@ -8,6 +8,7 @@ import dev.venkat.relayhub.enums.NotificationStatus;
 import dev.venkat.relayhub.exception.IdempotencyConflictException;
 import dev.venkat.relayhub.repository.IdempotencyRecordRepository;
 import dev.venkat.relayhub.repository.NotificationRepository;
+import dev.venkat.relayhub.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -21,13 +22,16 @@ public class NotificationCreationService {
 
     private final NotificationRepository notificationRepository;
     private final IdempotencyRecordRepository idempotencyRepository;
+    private final UserRepository userRepository;
     private final NotificationHistoryService historyService;
 
     @Transactional
     public Notification createNotification(
-            User user,
+            Long userId,
             ScheduleNotificationRequest request,
             String idempotencyKey) {
+
+        User user = userRepository.getReferenceById(userId);
 
         Notification notification = Notification.builder()
                 .user(user)
