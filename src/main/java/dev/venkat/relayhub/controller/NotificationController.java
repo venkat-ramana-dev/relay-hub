@@ -5,6 +5,8 @@ import dev.venkat.relayhub.dto.response.NotificationResponse;
 import dev.venkat.relayhub.entity.UserPrincipal;
 import dev.venkat.relayhub.service.NotificationService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,8 +22,10 @@ public class NotificationController {
 
     @PostMapping
     public ResponseEntity<NotificationResponse> scheduleNotification(
-            @RequestHeader(value = "Idempotency-Key", required = true) String idempotencyKey,
+            @RequestHeader("Idempotency-Key") @NotBlank(message = "Idempotency-Key must not be blank") @Size(max = 255, message = "Idempotency-Key cannot exceed 255 characters") String idempotencyKey,
+
             @Valid @RequestBody ScheduleNotificationRequest request,
+
             @AuthenticationPrincipal UserPrincipal principal) {
 
         Long userId = principal.getUserId();
@@ -32,8 +36,7 @@ public class NotificationController {
     }
 
     @GetMapping("/{notificationId}")
-    public ResponseEntity<NotificationResponse> getNotification(
-            @PathVariable Long notificationId,
+    public ResponseEntity<NotificationResponse> getNotification(@PathVariable Long notificationId,
             @AuthenticationPrincipal UserPrincipal principal) {
 
         Long userId = principal.getUserId();
