@@ -84,12 +84,12 @@ class NotificationRepositoryTest {
     }
 
     @Nested
-    @DisplayName("Method: findByIdAndUser_Email")
-    class FindByIdAndUserEmailTests {
+    @DisplayName("Method: findByIdAndUser_Id")
+    class FindByIdAndUserIdTests {
 
         @Test
-        @DisplayName("Should find notification when ID and User Email match")
-        void findByIdAndUser_Email_WhenMatch_ReturnsNotification() {
+        @DisplayName("Should find notification when ID and User ID match")
+        void findByIdAndUser_Id_WhenMatch_ReturnsNotification() {
             Notification notification = new Notification();
             notification.setTargetUrl("https://webhook.site");
             notification.setPayload("{}");
@@ -98,14 +98,14 @@ class NotificationRepositoryTest {
             notification.setScheduledTime(Instant.now());
             Notification saved = notificationRepository.save(notification);
 
-            Optional<Notification> result = notificationRepository.findByIdAndUser_Email(saved.getId(), "test@example.com");
+            Optional<Notification> result = notificationRepository.findByIdAndUser_Id(saved.getId(), savedUser.getId());
 
             assertThat(result).isPresent();
         }
 
         @Test
-        @DisplayName("Should return empty when email does not match the notification owner")
-        void findByIdAndUser_Email_WhenEmailMismatch_ReturnsEmpty() {
+        @DisplayName("Should return empty when user ID does not match the notification owner")
+        void findByIdAndUser_Id_WhenUserIdMismatch_ReturnsEmpty() {
             Notification notification = new Notification();
             notification.setTargetUrl("https://webhook.site");
             notification.setPayload("{}");
@@ -114,7 +114,7 @@ class NotificationRepositoryTest {
             notification.setScheduledTime(Instant.now());
             Notification saved = notificationRepository.save(notification);
 
-            Optional<Notification> result = notificationRepository.findByIdAndUser_Email(saved.getId(), "hacker@example.com");
+            Optional<Notification> result = notificationRepository.findByIdAndUser_Id(saved.getId(), savedUser.getId() + 999L);
 
             assertThat(result).isEmpty();
         }

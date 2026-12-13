@@ -2,7 +2,10 @@ package dev.venkat.relayhub.controller;
 
 import dev.venkat.relayhub.dto.response.NotificationResponse;
 import dev.venkat.relayhub.dto.request.ScheduleNotificationRequest;
+import dev.venkat.relayhub.entity.User;
+import dev.venkat.relayhub.entity.UserPrincipal;
 import dev.venkat.relayhub.enums.NotificationStatus;
+import dev.venkat.relayhub.enums.Role;
 import dev.venkat.relayhub.repository.UserRepository;
 import dev.venkat.relayhub.service.JwtService;
 import dev.venkat.relayhub.service.MyUserDetailsService;
@@ -10,12 +13,12 @@ import dev.venkat.relayhub.service.NotificationService;
 import dev.venkat.relayhub.service.UserService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
@@ -23,7 +26,6 @@ import tools.jackson.databind.ObjectMapper;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 
-import java.security.Principal;
 import java.time.Instant;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -114,13 +116,11 @@ class NotificationControllerTest {
                 null
         );
 
-        when(notificationService.schedule(any(ScheduleNotificationRequest.class), eq("test@example.com"), eq(IDEMPOTENCY_KEY)))
-                .thenReturn(mockResponse);
+        UserPrincipal userPrincipal = new UserPrincipal(
+                User.builder().id(1L).email("test@example.com").role(Role.USER).build()
+        );
 
-        java.security.Principal mockPrincipal = org.mockito.Mockito.mock(java.security.Principal.class);
-        org.mockito.Mockito.when(mockPrincipal.getName()).thenReturn("test@example.com");
-
-        when(notificationService.schedule(any(ScheduleNotificationRequest.class), eq("test@example.com"), eq(IDEMPOTENCY_KEY)))
+        when(notificationService.schedule(any(ScheduleNotificationRequest.class), eq(1L), eq(IDEMPOTENCY_KEY)))
                 .thenReturn(mockResponse);
 
         // Act & Assert
@@ -128,14 +128,14 @@ class NotificationControllerTest {
                         .header("Idempotency-Key", IDEMPOTENCY_KEY)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(validJson)
-                        .principal(mockPrincipal))
+                        .with(SecurityMockMvcRequestPostProcessors.user(userPrincipal)))
 
                 .andExpect(status().isCreated()) // Asserts HTTP 201
                 .andExpect(jsonPath("$.id").value(100L)) // Asserts the JSON response body
                 .andExpect(jsonPath("$.status").value("PENDING"));
 
         // Verify the service was called exactly once
-        verify(notificationService, times(1)).schedule(any(ScheduleNotificationRequest.class), eq("test@example.com"), eq(IDEMPOTENCY_KEY));
+        verify(notificationService, times(1)).schedule(any(ScheduleNotificationRequest.class), eq(1L), eq(IDEMPOTENCY_KEY));
     }
 
     @Test
@@ -153,36 +153,37 @@ class NotificationControllerTest {
                 null, null, null, null
         );
 
-        // Create the Mock Principal manually
-        Principal mockPrincipal = Mockito.mock(Principal.class);
-        when(mockPrincipal.getName()).thenReturn("test@example.com");
+        UserPrincipal userPrincipal = new UserPrincipal(
+                User.builder().id(1L).email("test@example.com").role(Role.USER).build()
+        );
 
         // Tell the mock service what to return
-        when(notificationService.getNotification(notificationId, "test@example.com"))
+        when(notificationService.getNotification(notificationId, 1L))
                 .thenReturn(mockResponse);
 
         // Act & Assert
         mockMvc.perform(get(ENDPOINT + "/{notificationId}", notificationId)
-                        .principal(mockPrincipal)
+                        .with(SecurityMockMvcRequestPostProcessors.user(userPrincipal))
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk()) // Asserts HTTP 200
                 .andExpect(jsonPath("$.id").value(notificationId))
                 .andExpect(jsonPath("$.targetUrl").value("https://webhook.site"));
 
         // Verify the service was called exactly once with the correct parameters
-        verify(notificationService, times(1)).getNotification(notificationId, "test@example.com");
+        verify(notificationService, times(1)).getNotification(notificationId, 1L);
     }
 
     @Test
     @DisplayName("Should return 400 Bad Request when notificationId is not a valid number")
     void getNotification_WhenInvalidIdType_Returns400() throws Exception {
         // Arrange
-        Principal mockPrincipal = Mockito.mock(Principal.class);
-        when(mockPrincipal.getName()).thenReturn("test@example.com");
+        UserPrincipal userPrincipal = new UserPrincipal(
+                User.builder().id(1L).email("test@example.com").role(Role.USER).build()
+        );
 
         // Act & Assert: Send a string ("abc") instead of a Long
         mockMvc.perform(get(ENDPOINT + "/{notificationId}", "abc")
-                        .principal(mockPrincipal))
+                        .with(SecurityMockMvcRequestPostProcessors.user(userPrincipal)))
                 .andExpect(status().isBadRequest()); // Spring automatically throws a 400 TypeMismatchException
 
         // Verify the service was never called because Spring blocked the bad request
