@@ -1,7 +1,7 @@
 package dev.venkat.relayhub.repository;
 
 import dev.venkat.relayhub.entity.Notification;
-import dev.venkat.relayhub.enums.NotificationStatus;
+import dev.venkat.relayhub.projection.NotificationStatusCountProjection;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -23,35 +23,32 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     Optional<Notification> findByIdForUpdate(@Param("id") Long id);
 
     @Query(value = """
-        SELECT *
-        FROM notifications
-        WHERE
-        (
-            (status = 'PENDING' AND scheduled_time <= NOW())
-            OR
-            (status = 'RETRYING' AND next_retry_time <= NOW())
-        )
-        ORDER BY created_at
-        LIMIT :batchSize
-        FOR UPDATE SKIP LOCKED
-        """, nativeQuery = true)
+            SELECT *
+            FROM notifications
+            WHERE
+            (
+                (status = 'PENDING' AND scheduled_time <= NOW())
+                OR
+                (status = 'RETRYING' AND next_retry_time <= NOW())
+            )
+            ORDER BY created_at
+            LIMIT :batchSize
+            FOR UPDATE SKIP LOCKED
+            """, nativeQuery = true)
     List<Notification> findPendingNotifications(@Param("batchSize") int batchSize);
 
-    @Query(
-            value = """
-                SELECT *
-                FROM notifications
-                WHERE status = 'PROCESSING'
-                  AND processing_started_at < :cutoffTime
-                ORDER BY processing_started_at ASC
-                LIMIT :batchSize
-                FOR UPDATE SKIP LOCKED
-                """,
-            nativeQuery = true
-    )
-    List<Notification> findAndLockStuckProcessingNotifications(
-            @Param("cutoffTime") Instant cutoffTime, @Param("batchSize") int batchSize
-    );
+    @Query(value = """
+            SELECT *
+            FROM notifications
+            WHERE status = 'PROCESSING'
+              AND processing_started_at < :cutoffTime
+            ORDER BY processing_started_at ASC
+            LIMIT :batchSize
+            FOR UPDATE SKIP LOCKED
+            """, nativeQuery = true)
+    List<Notification> findAndLockStuckProcessingNotifications(@Param("cutoffTime") Instant cutoffTime,
+            @Param("batchSize") int batchSize);
 
-    long countByStatus(NotificationStatus status);
+    @Query("SELECT n.status AS status, COUNT(n) AS count FROM Notification n GROUP BY n.status")
+    List<NotificationStatusCountProjection> countNotificationsByStatus();
 }
