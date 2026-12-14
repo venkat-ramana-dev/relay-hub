@@ -83,7 +83,7 @@ class IdempotencyRecordRepositoryTest {
 
     @Test
     @DisplayName("Should find record by composite KeyName and User ID")
-    void findByKeyNameAndUser() {
+    void findByKeyNameAndUser_Id() {
         IdempotencyRecord record = new IdempotencyRecord();
         record.setKeyName("req_abc123");
         record.setUser(savedUser);
@@ -92,7 +92,7 @@ class IdempotencyRecordRepositoryTest {
         idempotencyRecordRepository.save(record);
 
         // Fetch using the relationship
-        Optional<IdempotencyRecord> found = idempotencyRecordRepository.findByKeyNameAndUser("req_abc123", savedUser);
+        Optional<IdempotencyRecord> found = idempotencyRecordRepository.findByKeyNameAndUser_Id("req_abc123", savedUser.getId());
 
         assertThat(found).isPresent();
         // Prove the join worked by checking the linked notification's target URL

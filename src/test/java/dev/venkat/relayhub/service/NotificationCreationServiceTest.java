@@ -8,6 +8,7 @@ import dev.venkat.relayhub.enums.NotificationStatus;
 import dev.venkat.relayhub.exception.IdempotencyConflictException;
 import dev.venkat.relayhub.repository.IdempotencyRecordRepository;
 import dev.venkat.relayhub.repository.NotificationRepository;
+import dev.venkat.relayhub.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -36,6 +37,9 @@ class NotificationCreationServiceTest {
     private IdempotencyRecordRepository idempotencyRepository;
 
     @Mock
+    private UserRepository userRepository;
+
+    @Mock
     private NotificationHistoryService historyService;
 
     @InjectMocks
@@ -52,6 +56,8 @@ class NotificationCreationServiceTest {
                 .id(1L)
                 .email("test@example.com")
                 .build();
+
+        when(userRepository.getReferenceById(1L)).thenReturn(testUser);
 
         ObjectMapper objectMapper = new ObjectMapper();
 
@@ -87,7 +93,7 @@ class NotificationCreationServiceTest {
         // Act
         Notification result =
                 notificationCreationService.createNotification(
-                        testUser,
+                        testUser.getId(),
                         request,
                         IDEMPOTENCY_KEY
                 );
@@ -126,7 +132,7 @@ class NotificationCreationServiceTest {
 
         // Act
         notificationCreationService.createNotification(
-                testUser,
+                testUser.getId(),
                 request,
                 IDEMPOTENCY_KEY
         );
@@ -170,7 +176,7 @@ class NotificationCreationServiceTest {
 
         // Act
         notificationCreationService.createNotification(
-                testUser,
+                testUser.getId(),
                 request,
                 IDEMPOTENCY_KEY
         );
@@ -212,7 +218,7 @@ class NotificationCreationServiceTest {
         assertThrows(
                 IdempotencyConflictException.class,
                 () -> notificationCreationService.createNotification(
-                        testUser,
+                        testUser.getId(),
                         request,
                         IDEMPOTENCY_KEY
                 )

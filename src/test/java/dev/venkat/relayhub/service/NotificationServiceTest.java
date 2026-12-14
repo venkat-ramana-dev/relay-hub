@@ -11,11 +11,9 @@ import dev.venkat.relayhub.entity.Notification;
 import dev.venkat.relayhub.enums.NotificationStatus;
 import dev.venkat.relayhub.entity.User;
 import dev.venkat.relayhub.exception.UnsafeWebhookUrlException;
-import dev.venkat.relayhub.exception.UserNotFoundException;
 import dev.venkat.relayhub.mapper.NotificationMapper;
 import dev.venkat.relayhub.repository.IdempotencyRecordRepository;
 import dev.venkat.relayhub.repository.NotificationRepository;
-import dev.venkat.relayhub.repository.UserRepository;
 import dev.venkat.relayhub.security.WebhookUrlValidator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -38,9 +36,6 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class NotificationServiceTest {
-
-    @Mock
-    private UserRepository userRepository;
 
     @Mock
     private NotificationRepository notificationRepository;
@@ -66,12 +61,12 @@ class NotificationServiceTest {
 
         private User testUser;
         private ScheduleNotificationRequest request;
-        private final String USER_EMAIL = "test@example.com";
+        private final Long USER_ID = 1L;
         private final String IDEMPOTENCY_KEY = "idem-key-123";
 
         @BeforeEach
         void setUp() throws Exception { // <-- Add throws Exception here
-            testUser = User.builder().id(1L).email(USER_EMAIL).build();
+            testUser = User.builder().id(USER_ID).email("test@example.com").build();
 
             // 1. Create an ObjectMapper
             ObjectMapper objectMapper= new ObjectMapper();
@@ -88,24 +83,6 @@ class NotificationServiceTest {
         }
 
         @Test
-        @DisplayName("Should throw exception when user email is not found")
-        void schedule_WhenUserNotFound_ThrowsException() {
-            // Arrange
-            when(userRepository.findByEmail(USER_EMAIL)).thenReturn(Optional.empty());
-
-            // Act & Assert
-            UserNotFoundException exception = assertThrows(UserNotFoundException.class, () ->
-                    notificationService.schedule(request, USER_EMAIL, IDEMPOTENCY_KEY)
-            );
-
-            assertTrue(exception.getMessage().contains(USER_EMAIL));
-
-            // Verify downstream dependencies were untouched
-            verify(idempotencyRepository, never()).findByKeyNameAndUser(any(), any());
-            verify(notificationCreationService, never()).createNotification(any(), any(), any());
-        }
-
-        @Test
         @DisplayName("Should return cached response immediately when idempotency key exists")
         void schedule_WhenIdempotencyKeyExists_ReturnsCachedResponse() {
             // Arrange
@@ -117,14 +94,13 @@ class NotificationServiceTest {
 
             NotificationResponse dummyResponse = new NotificationResponse(100L, null, null, null, null, null, null, null, null, null);
 
-            when(userRepository.findByEmail(USER_EMAIL)).thenReturn(Optional.of(testUser));
-            when(idempotencyRepository.findByKeyNameAndUser(IDEMPOTENCY_KEY, testUser))
+            when(idempotencyRepository.findByKeyNameAndUser_Id(IDEMPOTENCY_KEY, USER_ID))
                     .thenReturn(Optional.of(existingRecord));
 
             when(notificationMapper.mapToResponse(cachedNotification)).thenReturn(dummyResponse);
 
             // Act
-            NotificationResponse response = notificationService.schedule(request, USER_EMAIL, IDEMPOTENCY_KEY);
+            NotificationResponse response = notificationService.schedule(request, USER_ID, IDEMPOTENCY_KEY);
 
             // Assert
             assertNotNull(response);
@@ -147,15 +123,12 @@ class NotificationServiceTest {
                     null, null, null, null, null
             );
 
-            when(userRepository.findByEmail(USER_EMAIL))
-                    .thenReturn(Optional.of(testUser));
-
-            when(idempotencyRepository.findByKeyNameAndUser(
-                    IDEMPOTENCY_KEY, testUser))
+            when(idempotencyRepository.findByKeyNameAndUser_Id(
+                    IDEMPOTENCY_KEY, USER_ID))
                     .thenReturn(Optional.empty());
 
             when(notificationCreationService.createNotification(
-                    testUser,
+                    USER_ID,
                     request,
                     IDEMPOTENCY_KEY
             )).thenReturn(savedNotification);
@@ -166,7 +139,7 @@ class NotificationServiceTest {
             // Act
             NotificationResponse response = notificationService.schedule(
                     request,
-                    USER_EMAIL,
+                    USER_ID,
                     IDEMPOTENCY_KEY
             );
 
@@ -176,7 +149,7 @@ class NotificationServiceTest {
 
             verify(notificationCreationService, times(1))
                     .createNotification(
-                            testUser,
+                            USER_ID,
                             request,
                             IDEMPOTENCY_KEY
                     );
@@ -202,16 +175,13 @@ class NotificationServiceTest {
                     .notification(raceWonNotification)
                     .build();
 
-            when(userRepository.findByEmail(USER_EMAIL))
-                    .thenReturn(Optional.of(testUser));
-
-            when(idempotencyRepository.findByKeyNameAndUser(
-                    IDEMPOTENCY_KEY, testUser))
+            when(idempotencyRepository.findByKeyNameAndUser_Id(
+                    IDEMPOTENCY_KEY, USER_ID))
                     .thenReturn(Optional.empty())
                     .thenReturn(Optional.of(raceWonRecord));
 
             when(notificationCreationService.createNotification(
-                    testUser,
+                    USER_ID,
                     request,
                     IDEMPOTENCY_KEY
             )).thenThrow(
@@ -226,7 +196,7 @@ class NotificationServiceTest {
             // Act
             NotificationResponse response = notificationService.schedule(
                     request,
-                    USER_EMAIL,
+                    USER_ID,
                     IDEMPOTENCY_KEY
             );
 
@@ -236,15 +206,15 @@ class NotificationServiceTest {
 
             verify(notificationCreationService, times(1))
                     .createNotification(
-                            testUser,
+                            USER_ID,
                             request,
                             IDEMPOTENCY_KEY
                     );
 
             verify(idempotencyRepository, times(2))
-                    .findByKeyNameAndUser(
+                    .findByKeyNameAndUser_Id(
                             IDEMPOTENCY_KEY,
-                            testUser
+                            USER_ID
                     );
         }
 
@@ -270,14 +240,13 @@ class NotificationServiceTest {
                     UnsafeWebhookUrlException.class,
                     () -> notificationService.schedule(
                             request,
-                            USER_EMAIL,
+                            USER_ID,
                             IDEMPOTENCY_KEY
                     )
             );
 
             verify(webhookUrlValidator).validate(request.targetUrl());
-            verify(userRepository, never()).findByEmail(anyString());
-            verify(idempotencyRepository, never()).findByKeyNameAndUser(any(), any());
+            verify(idempotencyRepository, never()).findByKeyNameAndUser_Id(any(), any());
             verify(notificationCreationService, never()).createNotification(any(), any(), any());
         }
     }
@@ -287,7 +256,7 @@ class NotificationServiceTest {
     class GetNotificationTests {
 
         private final Long NOTIFICATION_ID = 100L;
-        private final String USER_EMAIL = "test@example.com";
+        private final Long USER_ID = 1L;
         private Notification dbNotification;
 
         @BeforeEach
@@ -304,12 +273,12 @@ class NotificationServiceTest {
         @DisplayName("Should throw exception when notification doesn't exist or doesn't belong to user")
         void getNotification_WhenNotFoundOrAccessDenied_ThrowsException() {
             // Arrange
-            when(notificationRepository.findByIdAndUser_Email(NOTIFICATION_ID, USER_EMAIL))
+            when(notificationRepository.findByIdAndUser_Id(NOTIFICATION_ID, USER_ID))
                     .thenReturn(Optional.empty());
 
             // Act & Assert
             NotificationNotFoundException exception = assertThrows(NotificationNotFoundException.class, () ->
-                    notificationService.getNotification(NOTIFICATION_ID, USER_EMAIL)
+                    notificationService.getNotification(NOTIFICATION_ID, USER_ID)
             );
 
             assertTrue(exception.getMessage().contains(String.valueOf(NOTIFICATION_ID)));
@@ -323,13 +292,13 @@ class NotificationServiceTest {
             );
 
             // Arrange
-            when(notificationRepository.findByIdAndUser_Email(NOTIFICATION_ID, USER_EMAIL))
+            when(notificationRepository.findByIdAndUser_Id(NOTIFICATION_ID, USER_ID))
                     .thenReturn(Optional.of(dbNotification));
 
             when(notificationMapper.mapToResponse(dbNotification)).thenReturn(dummyResponse);
 
             // Act
-            NotificationResponse response = notificationService.getNotification(NOTIFICATION_ID, USER_EMAIL);
+            NotificationResponse response = notificationService.getNotification(NOTIFICATION_ID, USER_ID);
 
             // Assert
             assertNotNull(response);
