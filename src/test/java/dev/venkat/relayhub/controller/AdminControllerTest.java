@@ -1,16 +1,15 @@
 package dev.venkat.relayhub.controller;
 
 import dev.venkat.relayhub.dto.request.AuthRegisterRequest;
+import dev.venkat.relayhub.dto.response.AdminCreatedResponse;
 import dev.venkat.relayhub.enums.Role;
 import dev.venkat.relayhub.service.AdminService;
 import dev.venkat.relayhub.service.JwtService;
-import dev.venkat.relayhub.service.UserService;
 import dev.venkat.relayhub.service.MyUserDetailsService;
 import dev.venkat.relayhub.repository.UserRepository;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -20,7 +19,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -31,9 +29,6 @@ class AdminControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
-
-    @MockitoBean
-    private UserService userService;
 
     @MockitoBean
     private AdminService adminService;
@@ -48,18 +43,21 @@ class AdminControllerTest {
     private MyUserDetailsService myUserDetailsService;
 
     @Test
-    @DisplayName("Should return 201 Created and generate random API key when request is valid")
+    @DisplayName("Should return 201 Created when request is valid")
     void registerAdmin_WhenValidRequest_Returns201() throws Exception {
         // Arrange
         String validJson = "{\"name\":\"Admin Boss\",\"email\":\"admin@example.com\",\"password\":\"secure123\"}";
 
-        dev.venkat.relayhub.entity.User mockAdmin = Mockito.mock(dev.venkat.relayhub.entity.User.class);
-        when(mockAdmin.getId()).thenReturn(1L);
-        when(mockAdmin.getEmail()).thenReturn("admin@example.com");
-        when(mockAdmin.getRole()).thenReturn(Role.ADMIN);
+        AdminCreatedResponse mockResponse = new AdminCreatedResponse(
+                "Admin created successfully",
+                1L,
+                "admin@example.com",
+                Role.ADMIN,
+                "generated-api-key"
+        );
 
-        when(userService.createAdmin(any(AuthRegisterRequest.class), anyString()))
-                .thenReturn(mockAdmin);
+        when(adminService.registerAdmin(any(AuthRegisterRequest.class)))
+                .thenReturn(mockResponse);
 
         // Act & Assert
         mockMvc.perform(post("/api/admin/register")
@@ -69,12 +67,10 @@ class AdminControllerTest {
                 .andExpect(jsonPath("$.message").value("Admin created successfully"))
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.email").value("admin@example.com"))
-                // We can't know the exact UUID, but we CAN prove the controller attached it to the response!
-                .andExpect(jsonPath("$.apiKey").exists())
-                .andExpect(jsonPath("$.apiKey").isString());
+                .andExpect(jsonPath("$.apiKey").value("generated-api-key"));
 
         // Verify
-        verify(userService, times(1)).createAdmin(any(AuthRegisterRequest.class), anyString());
+        verify(adminService, times(1)).registerAdmin(any(AuthRegisterRequest.class));
     }
 
     @Test
@@ -90,6 +86,6 @@ class AdminControllerTest {
                 .andExpect(status().isBadRequest());
 
         // Prove the controller's @Valid annotation blocked the request before hitting the service
-        verify(userService, never()).createAdmin(any(), any());
+        verify(adminService, never()).registerAdmin(any());
     }
 }

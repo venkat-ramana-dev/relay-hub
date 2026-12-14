@@ -6,6 +6,7 @@ import dev.venkat.relayhub.dto.request.AuthRegisterRequest;
 import dev.venkat.relayhub.dto.response.AuthRegisterResponse;
 import dev.venkat.relayhub.enums.Role;
 import dev.venkat.relayhub.entity.User;
+import dev.venkat.relayhub.util.ApiKeyGenerator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -36,6 +37,9 @@ class AuthServiceTest {
     @Mock
     private AuthenticationManager authenticationManager;
 
+    @Mock
+    private ApiKeyGenerator apiKeyGenerator;
+
     @InjectMocks
     private AuthService authService;
 
@@ -61,9 +65,10 @@ class AuthServiceTest {
         void register_WhenValidRequest_ReturnsResponse() {
             // Arrange
             AuthRegisterRequest request = new AuthRegisterRequest("Alice Doe", "alice@example.com", "SecurePass123");
+            String generatedApiKey = "mock-raw-api-key";
 
-            // We use eq(request) to match the DTO, and anyString() because the UUID is randomly generated inside the method
-            when(userService.createUser(eq(request), anyString())).thenReturn(mockUser);
+            when(apiKeyGenerator.generate()).thenReturn(generatedApiKey);
+            when(userService.createUser(request, generatedApiKey)).thenReturn(mockUser);
             when(jwtService.generateToken("alice@example.com")).thenReturn(MOCK_TOKEN);
 
             // Act
@@ -75,12 +80,10 @@ class AuthServiceTest {
             assertEquals("alice@example.com", response.email());
             assertEquals(Role.USER, response.role());
             assertEquals(MOCK_TOKEN, response.token());
+            assertEquals(generatedApiKey, response.apiKey());
 
-            // Verify that the UUID API key was actually returned to the client
-            assertNotNull(response.apiKey());
-            assertFalse(response.apiKey().isBlank());
-
-            verify(userService, times(1)).createUser(eq(request), anyString());
+            verify(apiKeyGenerator, times(1)).generate();
+            verify(userService, times(1)).createUser(request, generatedApiKey);
             verify(jwtService, times(1)).generateToken("alice@example.com");
         }
     }
