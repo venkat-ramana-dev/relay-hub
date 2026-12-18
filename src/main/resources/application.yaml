@@ -24,6 +24,12 @@ spring:
         default-page-size: 50
         max-page-size: 100
 
+  task:
+    scheduling:
+      pool:
+        size: 3
+      thread-name-prefix: relayhub-scheduler-
+
 jwt:
   secret: ${JWT_SECRET}
   expiration: 3600000
