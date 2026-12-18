@@ -19,6 +19,8 @@ public class ExecutorConfig {
         executor.setAllowCoreThreadTimeOut(false);
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.CallerRunsPolicy());
         executor.setThreadNamePrefix("relayhub-delivery-");
+        executor.setWaitForTasksToCompleteOnShutdown(true);
+        executor.setAwaitTerminationSeconds(60);
         return executor;
     }
 }
