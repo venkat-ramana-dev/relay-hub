@@ -1,7 +1,7 @@
 package dev.venkat.relayhub.service;
 
 import dev.venkat.relayhub.dto.internal.DeliveryResult;
-import dev.venkat.relayhub.entity.Notification;
+import dev.venkat.relayhub.dto.internal.ProcessNotificationDto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -36,15 +36,15 @@ class DeliveryServiceTest {
     @InjectMocks
     private DeliveryService deliveryService;
 
-    private Notification testNotification;
+    private ProcessNotificationDto testNotification;
 
     @BeforeEach
     void setUp() {
-        testNotification = Notification.builder()
-                .id(1L)
-                .targetUrl("https://target.com/webhook")
-                .payload("{\"key\":\"value\"}")
-                .build();
+        testNotification = new ProcessNotificationDto(
+                1L,
+                "https://target.com/webhook",
+                "{\"key\":\"value\"}"
+        );
     }
 
     @Test
@@ -55,7 +55,7 @@ class DeliveryServiceTest {
 
         // Mock the entire RestClient chain
         when(webhookRestClient.post()
-                .uri(testNotification.getTargetUrl())
+                .uri(testNotification.targetUrl())
                 .contentType(MediaType.APPLICATION_JSON)
                 .header(anyString(), anyString())
                 .body(anyString())

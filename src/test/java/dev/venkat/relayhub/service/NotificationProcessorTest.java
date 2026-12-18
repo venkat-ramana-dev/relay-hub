@@ -1,6 +1,7 @@
 package dev.venkat.relayhub.service;
 
 import dev.venkat.relayhub.dto.internal.DeliveryResult;
+import dev.venkat.relayhub.dto.internal.ProcessNotificationDto;
 import dev.venkat.relayhub.entity.Notification;
 import dev.venkat.relayhub.enums.NotificationStatus;
 import dev.venkat.relayhub.repository.NotificationRepository;
@@ -48,7 +49,7 @@ class NotificationProcessorTest {
             when(notificationRepository.findPendingNotifications(batchSize)).thenReturn(Collections.emptyList());
 
             // Act
-            List<Notification> result = notificationProcessor.fetchAndClaimBatch(batchSize);
+            List<ProcessNotificationDto> result = notificationProcessor.fetchAndClaimBatch(batchSize);
 
             // Assert
             assertTrue(result.isEmpty());
@@ -65,6 +66,8 @@ class NotificationProcessorTest {
             int batchSize = 10;
             Notification dbNotification = Notification.builder()
                     .id(100L)
+                    .targetUrl("https://webhook.example.com")
+                    .payload("{\"msg\":\"hello\"}")
                     .status(NotificationStatus.PENDING)
                     .build();
 
@@ -74,11 +77,14 @@ class NotificationProcessorTest {
             when(notificationRepository.saveAll(mockBatch)).thenReturn(mockBatch);
 
             // Act
-            List<Notification> result = notificationProcessor.fetchAndClaimBatch(batchSize);
+            List<ProcessNotificationDto> result = notificationProcessor.fetchAndClaimBatch(batchSize);
 
             // Assert
             assertEquals(1, result.size());
-            assertEquals(NotificationStatus.PROCESSING, result.get(0).getStatus());
+            assertEquals(100L, result.get(0).id());
+            assertEquals("https://webhook.example.com", result.get(0).targetUrl());
+            assertEquals("{\"msg\":\"hello\"}", result.get(0).payload());
+            assertEquals(NotificationStatus.PROCESSING, dbNotification.getStatus());
 
             verify(notificationRepository, times(1))
                     .findPendingNotifications(batchSize);
@@ -101,10 +107,18 @@ class NotificationProcessorTest {
             int batchSize = 10;
 
             Notification pendingDbNotification = Notification.builder()
-                    .id(101L).status(NotificationStatus.PENDING).build();
+                    .id(101L)
+                    .targetUrl("https://webhook.example.com/1")
+                    .payload("{\"id\":1}")
+                    .status(NotificationStatus.PENDING)
+                    .build();
 
             Notification retryingDbNotification = Notification.builder()
-                    .id(102L).status(NotificationStatus.RETRYING).build();
+                    .id(102L)
+                    .targetUrl("https://webhook.example.com/2")
+                    .payload("{\"id\":2}")
+                    .status(NotificationStatus.RETRYING)
+                    .build();
 
             List<Notification> mockBatch = List.of(pendingDbNotification, retryingDbNotification);
 
@@ -112,12 +126,14 @@ class NotificationProcessorTest {
             when(notificationRepository.saveAll(mockBatch)).thenReturn(mockBatch);
 
             // Act
-            List<Notification> result = notificationProcessor.fetchAndClaimBatch(batchSize);
+            List<ProcessNotificationDto> result = notificationProcessor.fetchAndClaimBatch(batchSize);
 
             // Assert
             assertEquals(2, result.size());
-            assertEquals(NotificationStatus.PROCESSING, result.get(0).getStatus());
-            assertEquals(NotificationStatus.PROCESSING, result.get(1).getStatus());
+            assertEquals(101L, result.get(0).id());
+            assertEquals(102L, result.get(1).id());
+            assertEquals(NotificationStatus.PROCESSING, pendingDbNotification.getStatus());
+            assertEquals(NotificationStatus.PROCESSING, retryingDbNotification.getStatus());
 
             verify(notificationRepository, times(1))
                     .findPendingNotifications(batchSize);
