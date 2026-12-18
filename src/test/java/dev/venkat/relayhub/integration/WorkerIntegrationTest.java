@@ -81,7 +81,7 @@ class WorkerIntegrationTest {
     @DisplayName(
             "Worker sends HTTP request and marks notification as SUCCESS"
     )
-    void workerSendsHttpRequestAndMarksNotificationSuccess() {
+    void workerSendsHttpRequestAndMarksNotificationSuccess() throws InterruptedException {
 
         // ============================================================
         // 1. ARRANGE: Configure the external webhook server
@@ -149,6 +149,17 @@ class WorkerIntegrationTest {
 
         notificationWorker.pollNotifications();
 
+        // Wait for async executor delivery + finalization to complete
+        long deadline = System.currentTimeMillis() + 5000;
+        Notification processed = null;
+        while (System.currentTimeMillis() < deadline) {
+            processed = notificationRepository.findById(notificationId).orElseThrow();
+            if (processed.getStatus() == NotificationStatus.SUCCESS) {
+                break;
+            }
+            Thread.sleep(50);
+        }
+
 
         // ============================================================
         // 5. ASSERT: Verify that a REAL HTTP request was received
@@ -174,11 +185,7 @@ class WorkerIntegrationTest {
         // 6. ASSERT: Verify database state
         // ============================================================
 
-        Notification processed =
-                notificationRepository
-                        .findById(notificationId)
-                        .orElseThrow();
-
+        assertThat(processed).isNotNull();
         assertThat(processed.getStatus())
                 .isEqualTo(NotificationStatus.SUCCESS);
 

@@ -1,6 +1,7 @@
 package dev.venkat.relayhub.service;
 
 import dev.venkat.relayhub.dto.internal.DeliveryResult;
+import dev.venkat.relayhub.dto.internal.ProcessNotificationDto;
 import dev.venkat.relayhub.entity.Notification;
 import dev.venkat.relayhub.enums.NotificationStatus;
 import dev.venkat.relayhub.repository.NotificationRepository;
@@ -13,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -27,12 +29,14 @@ public class NotificationProcessor {
     private int maxRetries;
 
     @Transactional
-    public List<Notification> fetchAndClaimBatch(int batchSize) {
+    public List<ProcessNotificationDto> fetchAndClaimBatch(int batchSize) {
 
         List<Notification> batch = notificationRepository.findPendingNotifications(batchSize);
 
+        List<ProcessNotificationDto> processingBatch = new ArrayList<>(batch.size());
+
         if (batch.isEmpty()) {
-            return batch;
+            return processingBatch;
         }
 
         for (Notification n : batch) {
@@ -43,11 +47,17 @@ public class NotificationProcessor {
             historyService.logHistory(
                     n, oldStatus, NotificationStatus.PROCESSING, "Worker claimed batch", null
             );
+
+            processingBatch.add(new ProcessNotificationDto(
+                    n.getId(),
+                    n.getTargetUrl(),
+                    n.getPayload()
+            ));
         }
 
         notificationRepository.saveAll(batch);
 
-        return batch;
+        return processingBatch;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
